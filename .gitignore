@@ -8,4 +8,6 @@ dist/
 .rulec/logs/
 .rulec/state/
 eval/results/
+ci-results/
+CV_AND_PORTFOLIO.md
 .env

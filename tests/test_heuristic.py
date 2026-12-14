@@ -71,3 +71,12 @@ def test_code_rule_scope_excludes_alternative_path():
 def test_compiled_rules_are_valid_ir():
     for r in H.extract(parse_file(ROOT / "tests" / "fixtures" / "CLAUDE.md")):
         Policy(rules=[r])  # re-validates
+
+
+def test_protected_path_messages_match_the_rule():
+    new_one = one("Never edit files in `db/migrations/`; add a new migration instead.")
+    assert new_one.trigger.existing_files_only and "Create a new file" in new_one.message
+    generated = one("`src/generated/` is auto-generated, do not edit it.")
+    assert "generated from" in generated.message
+    plain = one("Never modify `config/prod.yaml`.")
+    assert "Ask the user" in plain.message and "generated" not in plain.message

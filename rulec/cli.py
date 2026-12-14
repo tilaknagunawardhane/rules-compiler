@@ -189,7 +189,8 @@ def slim_cmd(
     typer.echo(f"  removed {len(result.removed)} enforced rules: {', '.join(result.removed) or '-'}")
     if result.kept_inline:
         typer.secho(f"  kept (inside prose, cut by hand): {', '.join(result.kept_inline)}", fg=typer.colors.YELLOW)
-    typer.echo(f"  ~{result.tokens_before} -> ~{result.tokens_after} tokens per session ({result.saved_pct}% smaller)")
+    change = f"{result.saved_pct}% smaller" if result.saved_pct >= 0 else f"{-result.saved_pct}% larger, because of the summary list"
+    typer.echo(f"  ~{result.tokens_before} -> ~{result.tokens_after} tokens per session ({change})")
 
 
 eval_app = typer.Typer(help="Evaluate rule adherence: run agents on tempting tasks and report.", no_args_is_help=True)

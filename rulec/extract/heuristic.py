@@ -179,9 +179,16 @@ class HeuristicExtractor:
             if paths:
                 # "don't edit X, add/create a new one instead" -> new files are fine
                 existing_only = bool(re.search(r"\b(add|create|write)\s+(a\s+)?new\b", low))
+                where = ", ".join(paths)
+                if existing_only:
+                    msg = f"Existing files in {where} must not be modified. Create a new file instead (e.g. a new numbered migration)."
+                elif re.search(r"generated", low):
+                    msg = f"{where} is generated. Change the source it is generated from, or ask the user."
+                else:
+                    msg = f"{where} must not be modified. Ask the user before changing it."
                 return Rule(**base, kind=RuleKind.BLOCK,
                             trigger=Trigger(tools=PATH_TOOLS, path_globs=paths, existing_files_only=existing_only),
-                            message=f"{', '.join(paths)} must not be modified directly. Change the source it is generated from, or ask the user.",
+                            message=msg,
                             notes="pattern: protected-path")
 
         # 9. vague -> ambiguous, else advisory

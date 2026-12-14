@@ -67,11 +67,12 @@ Rules like "run tests before committing" and "tests must pass before finishing".
 **Done when:** one command runs the suite and writes a report. (Real numbers come from actually running it.)
 
 ## Phase 6: Polish + presentation
-- [ ] README: problem, concepts, architecture diagram, quick start, results section
-- [ ] GitHub Actions CI (pytest + lint)
-- [ ] Demo script for the video / GIF
-- [ ] CV bullet points + portfolio description
-- [ ] LICENSE
+- [x] README: problem, concepts, architecture diagram (Mermaid), quick start, commands, eval, design decisions, limitations
+- [x] GitHub Actions CI: pytest on Python 3.11–3.13 + Windows, dogfood lint/test, simulated eval, Docker image build
+- [x] Demo script for the video (`docs/DEMO.md`), rehearsed; fixed protected-path block messages found while rehearsing
+- [x] CV bullet points + portfolio description (`CV_AND_PORTFOLIO.md`, git-ignored)
+- [x] LICENSE (MIT)
+- [ ] Confirm the first CI run on GitHub is green
 
 ---
 
