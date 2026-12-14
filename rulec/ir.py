@@ -72,6 +72,8 @@ class Rule(BaseModel):
     )
     message: str = Field(default="", description="Shown to the agent on violation; should say how to comply")
     enabled: bool = True
+    origin: Literal["manual", "heuristic", "llm"] = "manual"
+    notes: str = Field(default="", description="Why it was classified this way / what to review")
 
     @model_validator(mode="after")
     def _kind_consistency(self) -> "Rule":

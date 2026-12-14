@@ -34,13 +34,13 @@ Rules like "run tests before committing" and "tests must pass before finishing".
 **Done when:** `git commit` is blocked until tests have passed after the last edit.
 
 ## Phase 3: Compiler front end (rules file → IR → hooks)
-- [ ] `rulec/parser.py`: markdown rules file → list of raw rules
-- [ ] `rulec/llm.py`: LLM client with structured JSON output + schema-validated retries
-- [ ] `rulec/classify.py` + `rulec/extract.py`: rule → kind → IR
-- [ ] Offline heuristic extractor (runs without an API key, used in tests)
-- [ ] `rulec/backends/claude_code.py`: IR → `.claude/settings.json` hooks
-- [ ] `rulec compile` command (writes policy, settings, review summary)
-- [ ] Tests with fixture rules files
+- [x] `rulec/parser.py`: markdown rules file → list of raw rules
+- [x] `rulec/extract/llm.py`: Claude classifies + extracts all rules in one structured-output call; every result re-validated against the IR, invalid ones fall back to the heuristic and are flagged REVIEW
+- [x] `rulec/extract/heuristic.py`: offline pattern-library extractor (no API key; used in tests and as fallback)
+- [x] `rulec/compiler.py`: pipeline with `auto` mode (LLM, falls back to offline)
+- [x] `rulec/backends/claude_code.py`: IR → `.claude/settings.json` hooks (narrow matchers, keeps the user's own hooks)
+- [x] `rulec compile` command (writes policy, settings, review summary; `--dry-run`, `--mode monitor`)
+- [x] Tests with a fixture `CLAUDE.md`, a fake LLM client and an end-to-end compile → enforce test
 
 **Done when:** `rulec compile CLAUDE.md` produces a valid policy plus a working `settings.json`.
 

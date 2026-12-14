@@ -16,7 +16,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+llm = ["anthropic>=2.20"]
+dev = ["pytest>=8.0", "anthropic>=2.20"]
 
 [project.scripts]
 rulec = "rulec.cli:app"
