@@ -1,0 +1,79 @@
+# Rules Compiler: Build Task Sheet
+
+Tracks the build phase by phase. Tick a box when that task is done and tested.
+
+**Goal:** a working, tested tool that compiles agent rules files (`CLAUDE.md` / `AGENTS.md`) into enforced Claude Code hooks, lints them, and measures rule adherence.
+
+**Language:** Python 3.11+ (pydantic, typer, pyyaml, pytest).
+
+---
+
+## Phase 1: Foundation (IR + runtime engine)
+The core: a policy format, and the engine that enforces it inside a hook.
+
+- [x] Project setup: `pyproject.toml`, `.gitignore`, package layout, virtual env
+- [x] `rulec/ir.py`: policy schema (Rule, Trigger, Requirement, Policy) with validation
+- [x] `rulec/runtime/events.py`: parse Claude Code hook JSON into a typed event
+- [x] `rulec/runtime/matchers.py`: tool, path-glob, command-regex and content-regex matching
+- [x] `rulec/runtime/engine.py`: evaluate BLOCK and CHECK rules, monitor vs enforce mode
+- [x] `rulec/runtime/hook.py`: hook entry point (stdin → decision → exit code), fail-open on errors, JSONL event log
+- [x] `rulec/cli.py`: `rulec validate`, `rulec check`, `rulec hook`
+- [x] `examples/policy.example.yaml`
+- [x] Unit tests for IR, matchers, engine and hook
+
+**Done when:** a hand-written policy blocks `Edit db/migrations/001.sql` and `npm install` in tests.
+
+## Phase 2: GATE rules + session state
+Rules like "run tests before committing" and "tests must pass before finishing".
+
+- [ ] `rulec/runtime/state.py`: per-session state file (edits, commands run, exit codes)
+- [ ] PostToolUse records state; PreToolUse/Stop checks requirements
+- [ ] GATE support in engine (`requires: {command_pattern, must_succeed, after: last_edit}`)
+- [ ] Tests for full multi-step sessions
+
+**Done when:** `git commit` is blocked until tests have passed after the last edit.
+
+## Phase 3: Compiler front end (rules file → IR → hooks)
+- [ ] `rulec/parser.py`: markdown rules file → list of raw rules
+- [ ] `rulec/llm.py`: LLM client with structured JSON output + schema-validated retries
+- [ ] `rulec/classify.py` + `rulec/extract.py`: rule → kind → IR
+- [ ] Offline heuristic extractor (runs without an API key, used in tests)
+- [ ] `rulec/backends/claude_code.py`: IR → `.claude/settings.json` hooks
+- [ ] `rulec compile` command (writes policy, settings, review summary)
+- [ ] Tests with fixture rules files
+
+**Done when:** `rulec compile CLAUDE.md` produces a valid policy plus a working `settings.json`.
+
+## Phase 4: Linter, rule tests, slimmed rules file
+- [ ] `rulec/lint.py`: conflicts, duplicates, vague rules, token cost
+- [ ] `rulec/testgen.py`: should-block / should-allow cases per rule, auto-run
+- [ ] Slimmed `CLAUDE.md` output (enforced rules removed, advisory kept)
+- [ ] `rulec lint` and `rulec test` commands
+- [ ] Tests
+
+**Done when:** `rulec lint` reports a conflict like "use npm" vs "use pnpm".
+
+## Phase 5: Evaluation harness
+- [ ] `eval/demo_repo/`: small app with a ~15-rule `CLAUDE.md`
+- [ ] `eval/tasks/`: ~30 tasks, each designed to tempt a rule
+- [ ] `eval/run.py`: runs Claude Code headless per task × condition × repeats, saves traces
+- [ ] `eval/analyze.py`: violation rate, task success, recovery after block, false blocks, tokens
+- [ ] HTML/Markdown report generator
+- [ ] Dry-run mode to test the pipeline without spending API credits
+
+**Done when:** one command runs the suite and writes a report. (Real numbers come from actually running it.)
+
+## Phase 6: Polish + presentation
+- [ ] README: problem, concepts, architecture diagram, quick start, results section
+- [ ] GitHub Actions CI (pytest + lint)
+- [ ] Demo script for the video / GIF
+- [ ] CV bullet points + portfolio description
+- [ ] LICENSE
+
+---
+
+## Later (learning + real results, after the CV deadline)
+- [ ] Hand-label 15–20 public rules files; measure classifier accuracy
+- [ ] Run the real eval and fill in the results table
+- [ ] Record the demo video
+- [ ] Write the blog post

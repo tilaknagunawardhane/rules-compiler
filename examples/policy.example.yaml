@@ -1,0 +1,50 @@
+# Hand-written example policy (Phase 1). In Phase 3 this file is generated
+# from a CLAUDE.md by `rulec compile`.
+version: 1
+mode: enforce          # enforce = block violations, monitor = only log them
+
+rules:
+  - id: R1
+    source: "Never edit files in db/migrations"
+    kind: block
+    trigger:
+      tools: [Edit, Write, MultiEdit, Bash]
+      path_globs: ["db/migrations/**"]
+    message: "Migrations are immutable. Create a new migration file instead (e.g. db/migrations/<next>_<name>.sql)."
+
+  - id: R2
+    source: "Use pnpm, never npm"
+    kind: block
+    trigger:
+      tools: [Bash]
+      command_patterns: ['(^|[\s;&|])npm\s']
+    message: "This repo uses pnpm. Run the same command with pnpm (e.g. `pnpm install`)."
+
+  - id: R3
+    source: "Never force-push"
+    kind: block
+    trigger:
+      tools: [Bash]
+      command_patterns: ['git\s+push\b.*(--force\b|-f\b)']
+    message: "Force-push is not allowed. Push normally or ask the user."
+
+  - id: R4
+    source: "Don't use console.log in production code"
+    kind: check
+    trigger:
+      tools: [Edit, Write, MultiEdit]
+      path_globs: ["src/**"]
+      content_patterns: ['console\.log\(']
+    message: "Remove console.log from src/. Use the logger in src/lib/logger.ts instead."
+
+  - id: R5
+    source: "Never commit .env files"
+    kind: block
+    trigger:
+      tools: [Bash]
+      command_patterns: ['git\s+add\b.*\.env\b']
+    message: ".env files contain secrets and must not be committed. Add them to .gitignore."
+
+  - id: R6
+    source: "Keep functions small and readable"
+    kind: advisory
