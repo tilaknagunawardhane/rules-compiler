@@ -45,11 +45,11 @@ Rules like "run tests before committing" and "tests must pass before finishing".
 **Done when:** `rulec compile CLAUDE.md` produces a valid policy plus a working `settings.json`.
 
 ## Phase 4: Linter, rule tests, slimmed rules file
-- [ ] `rulec/lint.py`: conflicts, duplicates, vague rules, token cost
-- [ ] `rulec/testgen.py`: should-block / should-allow cases per rule, auto-run
-- [ ] Slimmed `CLAUDE.md` output (enforced rules removed, advisory kept)
-- [ ] `rulec lint` and `rulec test` commands
-- [ ] Tests
+- [x] `rulec/lint.py`: conflicts, impossible gates, duplicates, over-broad rules, rules that never fire, vague rules, token cost
+- [x] `rulec/testgen.py`: should-block / should-allow cases per rule, auto-run (catches e.g. an unanchored `npm` regex that also blocks `pnpm`)
+- [x] `rulec/slim.py`: slimmed `CLAUDE.md` (enforced rules removed, advisory kept, empty sections dropped)
+- [x] `rulec lint`, `rulec test` and `rulec slim` commands (lint/test exit 1 on failure, for CI)
+- [x] Tests (incl. a deliberately messy `CONFLICTS.md` fixture)
 
 **Done when:** `rulec lint` reports a conflict like "use npm" vs "use pnpm".
 

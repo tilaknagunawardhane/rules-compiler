@@ -29,7 +29,9 @@ class RawRule:
     id: str
     text: str
     section: str = ""
-    line: int = 0
+    line: int = 0          # first line (1-based)
+    line_end: int = 0      # last line, inclusive (bullets can span several lines)
+    is_bullet: bool = True # False = a sentence inside a prose paragraph
 
 
 def _clean(text: str) -> str:
@@ -40,16 +42,16 @@ def _clean(text: str) -> str:
 
 
 def parse_rules(markdown: str) -> list[RawRule]:
-    items: list[tuple[str, str, int]] = []   # (text, section, line)
+    items: list[tuple[str, str, int, int, bool]] = []   # (text, section, line, line_end, is_bullet)
     section = ""
     in_fence = False
     in_comment = False
-    current: list | None = None              # [text, section, line, indent]
+    current: list | None = None              # [text, section, line, indent, line_end]
 
     def flush() -> None:
         nonlocal current
         if current is not None:
-            items.append((current[0], current[1], current[2]))
+            items.append((current[0], current[1], current[2], current[4], True))
             current = None
 
     for lineno, line in enumerate(markdown.splitlines(), start=1):
@@ -82,22 +84,27 @@ def parse_rules(markdown: str) -> list[RawRule]:
             text = _clean(b.group("text"))
             if current is not None and indent > current[3]:
                 current[0] = f"{current[0].rstrip('.:;')}; {text}"   # nested -> fold into parent
+                current[4] = lineno
             else:
                 flush()
-                current = [text, section, lineno, indent]
+                current = [text, section, lineno, indent, lineno]
             continue
 
         if current is not None and line.startswith((" ", "\t")):
             current[0] = f"{current[0]} {_clean(line)}"      # wrapped continuation line
+            current[4] = lineno
             continue
 
         flush()
         for sentence in _SENTENCE_SPLIT.split(_clean(line)):
             if _DIRECTIVE.search(sentence) and len(sentence) > 8:
-                items.append((sentence, section, lineno))
+                items.append((sentence, section, lineno, lineno, False))
     flush()
 
-    return [RawRule(id=f"R{i}", text=t, section=s, line=n) for i, (t, s, n) in enumerate(items, start=1)]
+    return [
+        RawRule(id=f"R{i}", text=t, section=s, line=n, line_end=e, is_bullet=b)
+        for i, (t, s, n, e, b) in enumerate(items, start=1)
+    ]
 
 
 def parse_file(path: str | Path) -> list[RawRule]:

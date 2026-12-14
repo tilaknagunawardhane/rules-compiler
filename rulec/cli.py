@@ -90,6 +90,108 @@ def compile_cmd(
     typer.echo("Review the policy file, then start Claude Code in this project.")
 
 
+SEVERITY_COLORS = {"error": typer.colors.RED, "warning": typer.colors.YELLOW, "info": typer.colors.CYAN}
+
+
+@app.command("lint")
+def lint_cmd(
+    rules_file: Path = typer.Argument(..., exists=True, dir_okay=False, help="CLAUDE.md / AGENTS.md to lint"),
+    policy: Optional[Path] = typer.Option(None, help="Compiled policy (default: .rulec/policy.yaml next to the file)"),
+) -> None:
+    """Find conflicts, duplicates, vague and over-broad rules. Exits 1 on errors (CI-friendly)."""
+    from rulec.compiler import load_or_compile
+    from rulec.lint import lint
+
+    raw, pol, notes = load_or_compile(rules_file, policy)
+    for n in notes:
+        typer.secho(n, dim=True)
+    report = lint(raw, pol, rules_file.read_text(encoding="utf-8"))
+
+    typer.echo("")
+    for f in report.findings:
+        ids = f" [{', '.join(f.rule_ids)}]" if f.rule_ids else ""
+        typer.secho(f"  {f.severity.upper():<8}", fg=SEVERITY_COLORS[f.severity], nl=False)
+        typer.echo(f"{f.code}{ids}: {f.message}")
+    s = report.stats
+    typer.echo(f"\n  {s['rules']} rules: {s['enforced']} enforceable, {s['advisory']} advisory, {s['ambiguous']} ambiguous")
+    errors, warnings = len(report.errors), sum(1 for f in report.findings if f.severity == "warning")
+    typer.secho(f"  {errors} errors, {warnings} warnings", fg=typer.colors.RED if errors else typer.colors.GREEN)
+    if errors:
+        raise typer.Exit(1)
+
+
+@app.command("test")
+def test_cmd(
+    target: Path = typer.Argument(..., exists=True, dir_okay=False, help="A policy YAML, or a rules file (uses its compiled policy)"),
+    verbose: bool = typer.Option(False, "--verbose", "-v", help="Show every generated case"),
+) -> None:
+    """Run auto-generated should-block / should-allow tests against every enforced rule."""
+    from rulec.compiler import load_or_compile
+    from rulec.testgen import test_policy
+
+    if target.suffix in (".yaml", ".yml"):
+        pol = Policy.load(target)
+    else:
+        _, pol, notes = load_or_compile(target)
+        for n in notes:
+            typer.secho(n, dim=True)
+
+    results = test_policy(pol)
+    sources = {r.id: r.source for r in pol.rules}
+    failed = 0
+    typer.echo("")
+    for res in results:
+        ok = res.passed
+        failed += not ok
+        typer.secho(f"  {'PASS' if ok else 'FAIL'} ", fg=typer.colors.GREEN if ok else typer.colors.RED, nl=False)
+        typer.echo(f"{res.rule_id:<5}{res.kind:<7}{len(res.cases):>2} cases  {sources[res.rule_id][:60]}")
+        for c in res.cases if verbose else res.failures:
+            exp = "violate" if c.expect_violation else "allow"
+            got = "violated" if c.got_violation else "allowed"
+            typer.secho(f"         expected {exp}, {got}: {c.description}", fg=None if c.passed else typer.colors.RED)
+        for w in res.warnings:
+            typer.secho(f"         warning: {w}", fg=typer.colors.YELLOW)
+    total_cases = sum(len(r.cases) for r in results)
+    typer.secho(f"\n  {len(results) - failed}/{len(results)} rules passed ({total_cases} generated cases)",
+                fg=typer.colors.RED if failed else typer.colors.GREEN)
+    if failed:
+        raise typer.Exit(1)
+
+
+@app.command("slim")
+def slim_cmd(
+    rules_file: Path = typer.Argument(..., exists=True, dir_okay=False, help="CLAUDE.md / AGENTS.md"),
+    policy: Optional[Path] = typer.Option(None, help="Compiled policy (default: .rulec/policy.yaml next to the file)"),
+    out: Optional[Path] = typer.Option(None, help="Output path (default: <name>.slim.md next to the file)"),
+    in_place: bool = typer.Option(False, "--in-place", help="Overwrite the rules file (a .bak copy is kept)"),
+    summary: bool = typer.Option(False, help="Keep a one-line list of the enforced rules"),
+) -> None:
+    """Write a slimmed rules file without the rules that hooks now enforce."""
+    from rulec.compiler import load_or_compile
+    from rulec.slim import slim
+
+    raw, pol, notes = load_or_compile(rules_file, policy)
+    for n in notes:
+        typer.secho(n, dim=True)
+    original = rules_file.read_text(encoding="utf-8")
+    result = slim(original, raw, pol, summary=summary)
+
+    if in_place:
+        backup = rules_file.with_suffix(rules_file.suffix + ".bak")
+        backup.write_text(original, encoding="utf-8")
+        target = rules_file
+        typer.echo(f"backup: {backup}")
+    else:
+        target = out or rules_file.with_name(rules_file.stem + ".slim" + rules_file.suffix)
+    target.write_text(result.text, encoding="utf-8")
+
+    typer.secho(f"wrote {target}", fg=typer.colors.GREEN)
+    typer.echo(f"  removed {len(result.removed)} enforced rules: {', '.join(result.removed) or '-'}")
+    if result.kept_inline:
+        typer.secho(f"  kept (inside prose, cut by hand): {', '.join(result.kept_inline)}", fg=typer.colors.YELLOW)
+    typer.echo(f"  ~{result.tokens_before} -> ~{result.tokens_after} tokens per session ({result.saved_pct}% smaller)")
+
+
 @app.command()
 def check(
     policy: Path = typer.Argument(..., help="Path to a policy YAML file"),

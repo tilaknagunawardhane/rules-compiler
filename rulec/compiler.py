@@ -53,3 +53,26 @@ def compile_rules(
 
     policy = Policy(mode=mode, rules=rules)
     return CompileResult(policy=policy, raw_rules=raw, extractor=used, warnings=warnings, usage=usage)
+
+
+def load_or_compile(
+    rules_file: str | Path, policy_path: str | Path | None = None
+) -> tuple[list[RawRule], Policy, list[str]]:
+    """Use the compiled policy next to the rules file if it still matches; else compile offline.
+
+    The policy matches when every rule id points at the same source text, i.e.
+    the rules file hasn't changed since `rulec compile`.
+    """
+    rules_file = Path(rules_file)
+    raw = parse_file(rules_file)
+    path = Path(policy_path) if policy_path else rules_file.resolve().parent / ".rulec" / "policy.yaml"
+    notes: list[str] = []
+    if path.exists():
+        policy = Policy.load(path)
+        sources = {r.id: r.source for r in policy.rules}
+        if all(sources.get(r.id) == r.text for r in raw) and len(sources) == len(raw):
+            return raw, policy, [f"using compiled policy {path}"]
+        notes.append(f"{path} is out of date with {rules_file.name}; re-run `rulec compile`. Using the offline extractor for now.")
+    else:
+        notes.append("no compiled policy found; using the offline extractor (run `rulec compile` for LLM extraction)")
+    return raw, Policy(rules=HeuristicExtractor().extract(raw)), notes
