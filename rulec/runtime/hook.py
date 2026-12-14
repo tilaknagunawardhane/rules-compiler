@@ -59,6 +59,10 @@ def _log(event: HookEvent, decision: Decision, env: Mapping[str, str]) -> None:
         }
         if decision.notes:
             record["notes"] = decision.notes
+        if decision.violations:
+            target = event.command or event.file_path
+            if target:
+                record["target"] = target[:200]
         with open(log_dir / "events.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(record) + "\n")
     except OSError:

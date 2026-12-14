@@ -177,8 +177,10 @@ class HeuristicExtractor:
         ):
             paths = _paths(t)
             if paths:
+                # "don't edit X, add/create a new one instead" -> new files are fine
+                existing_only = bool(re.search(r"\b(add|create|write)\s+(a\s+)?new\b", low))
                 return Rule(**base, kind=RuleKind.BLOCK,
-                            trigger=Trigger(tools=PATH_TOOLS, path_globs=paths),
+                            trigger=Trigger(tools=PATH_TOOLS, path_globs=paths, existing_files_only=existing_only),
                             message=f"{', '.join(paths)} must not be modified directly. Change the source it is generated from, or ask the user.",
                             notes="pattern: protected-path")
 

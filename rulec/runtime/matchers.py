@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import shlex
 from fnmatch import fnmatchcase
+from pathlib import Path
 
 from rulec.ir import Trigger
 from rulec.runtime.events import HookEvent, relativize
@@ -70,6 +71,9 @@ def matches(trigger: Trigger, event: HookEvent) -> bool:
         if fp is not None:
             if not any(glob_match(fp, g) for g in trigger.path_globs):
                 return False
+            if trigger.existing_files_only and event.event == "PreToolUse":
+                if not (Path(event.cwd or ".") / fp).exists():
+                    return False      # creating a NEW file in the folder is allowed
         elif event.tool_name == "Bash":
             if not bash_touches_paths(event, trigger.path_globs):
                 return False

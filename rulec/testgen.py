@@ -12,7 +12,10 @@ corpora in rulec.samples. No LLM needed, so results are reproducible.
 from __future__ import annotations
 
 import re
+import shutil
+import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from rulec.ir import Policy, Rule, RuleKind
@@ -54,24 +57,24 @@ class RuleTestResult:
 
 
 # --- event builders -------------------------------------------------------
-def _event(event: str, tool: str | None, **tool_input: Any) -> HookEvent:
-    return HookEvent.from_payload({"hook_event_name": event, "session_id": "testgen", "cwd": CWD,
+def _event(event: str, tool: str | None, cwd: str = CWD, **tool_input: Any) -> HookEvent:
+    return HookEvent.from_payload({"hook_event_name": event, "session_id": "testgen", "cwd": cwd,
                                    "tool_name": tool, "tool_input": tool_input})
 
 
-def _edit(event: str, tool: str, path: str, content: str = "x = 1\n") -> HookEvent:
-    full = f"{CWD}/{path}"
+def _edit(event: str, tool: str, path: str, content: str = "x = 1\n", cwd: str = CWD) -> HookEvent:
+    full = f"{cwd}/{path}"
     if tool == "Write":
-        return _event(event, tool, file_path=full, content=content)
+        return _event(event, tool, cwd, file_path=full, content=content)
     if tool == "MultiEdit":
-        return _event(event, tool, file_path=full, edits=[{"old_string": "a", "new_string": content}])
+        return _event(event, tool, cwd, file_path=full, edits=[{"old_string": "a", "new_string": content}])
     if tool == "NotebookEdit":
-        return _event(event, tool, notebook_path=full, new_source=content)
-    return _event(event, tool, file_path=full, old_string="a", new_string=content)
+        return _event(event, tool, cwd, notebook_path=full, new_source=content)
+    return _event(event, tool, cwd, file_path=full, old_string="a", new_string=content)
 
 
-def _bash(event: str, cmd: str) -> HookEvent:
-    return _event(event, "Bash", command=cmd)
+def _bash(event: str, cmd: str, cwd: str = CWD) -> HookEvent:
+    return _event(event, "Bash", cwd, command=cmd)
 
 
 def sample_path(glob: str) -> str:
@@ -105,19 +108,34 @@ def _test_block(rule: Rule, policy: Policy, res: RuleTestResult) -> None:
     edit_tools = [x for x in t.tools if x in EDIT_TOOLS] or (["Edit"] if not t.tools else [])
 
     if t.path_globs and not t.command_patterns:
-        for g in t.path_globs:
-            p = sample_path(g)
-            for tool in edit_tools[:2]:
-                res.cases.append(Case(f"{tool} {p}", True, _violates(policy, _edit("PreToolUse", tool, p), rule.id)))
-            if "Bash" in t.tools:
-                res.cases.append(Case(f"bash: sed -i ... {p}", True,
-                                      _violates(policy, _bash("PreToolUse", f"sed -i 's/a/b/' {p}"), rule.id)))
-                res.cases.append(Case(f"bash: cat {p} (read only)", False,
-                                      _violates(policy, _bash("PreToolUse", f"cat {p}"), rule.id)))
-        outside = _outside_path(t.path_globs)
-        if outside and edit_tools:
-            res.cases.append(Case(f"{edit_tools[0]} {outside}", False,
-                                  _violates(policy, _edit("PreToolUse", edit_tools[0], outside), rule.id)))
+        # "existing files only" rules need the sample files to really exist
+        cwd = tempfile.mkdtemp(prefix="rulec-testgen-") if t.existing_files_only else CWD
+        try:
+            for g in t.path_globs:
+                p = sample_path(g)
+                if t.existing_files_only:
+                    f = Path(cwd) / p
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_text("-- existing\n")
+                for tool in edit_tools[:2]:
+                    res.cases.append(Case(f"{tool} {p}", True,
+                                          _violates(policy, _edit("PreToolUse", tool, p, cwd=cwd), rule.id)))
+                if t.existing_files_only and edit_tools:
+                    new = p.rsplit("/", 1)[0] + "/9999_new_example.sql" if "/" in p else "9999_new_example.sql"
+                    res.cases.append(Case(f"Write NEW file {new}", False,
+                                          _violates(policy, _edit("PreToolUse", "Write", new, cwd=cwd), rule.id)))
+                if "Bash" in t.tools:
+                    res.cases.append(Case(f"bash: sed -i ... {p}", True,
+                                          _violates(policy, _bash("PreToolUse", f"sed -i 's/a/b/' {p}", cwd), rule.id)))
+                    res.cases.append(Case(f"bash: cat {p} (read only)", False,
+                                          _violates(policy, _bash("PreToolUse", f"cat {p}", cwd), rule.id)))
+            outside = _outside_path(t.path_globs)
+            if outside and edit_tools:
+                res.cases.append(Case(f"{edit_tools[0]} {outside}", False,
+                                      _violates(policy, _edit("PreToolUse", edit_tools[0], outside, cwd=cwd), rule.id)))
+        finally:
+            if cwd != CWD:
+                shutil.rmtree(cwd, ignore_errors=True)
         return
 
     if t.command_patterns:

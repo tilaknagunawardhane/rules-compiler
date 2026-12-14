@@ -17,6 +17,7 @@ RAW = [
 
 def x(id, kind, **kw):
     base = dict(id=id, kind=kind, tools=[], path_globs=[], command_patterns=[], content_patterns=[],
+                existing_files_only=False,
                 requires_command_pattern=None, requires_success=True, gate_stage=None, message="", reasoning="r")
     base.update(kw)
     return ExtractedRule(**base)

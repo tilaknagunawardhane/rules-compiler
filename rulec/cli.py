@@ -192,6 +192,73 @@ def slim_cmd(
     typer.echo(f"  ~{result.tokens_before} -> ~{result.tokens_after} tokens per session ({result.saved_pct}% smaller)")
 
 
+eval_app = typer.Typer(help="Evaluate rule adherence: run agents on tempting tasks and report.", no_args_is_help=True)
+app.add_typer(eval_app, name="eval")
+
+
+@eval_app.command("run")
+def eval_run(
+    agent: str = typer.Option("fake", help="fake (free, scripted pipeline test) | claude (real Claude Code, costs money)"),
+    conditions: str = typer.Option("baseline,enforced,enforced_poor_messages",
+                                   help="Comma-separated: baseline, enforced, enforced_full_prompt, enforced_poor_messages"),
+    tasks: Optional[str] = typer.Option(None, help="Comma-separated task ids (default: all)"),
+    repeats: int = typer.Option(1, min=1, help="Runs per task and condition (use 3+ for real agents)"),
+    eval_dir: Path = typer.Option(Path("eval"), help="Folder with demo_repo/ and tasks.yaml"),
+    out: Optional[Path] = typer.Option(None, help="Results folder (default: eval/results)"),
+    extractor: str = typer.Option("heuristic", help="How to compile the demo CLAUDE.md: heuristic | llm"),
+    sandbox: str = typer.Option("docker", help="claude agent only: docker (recommended) | local"),
+    allow_unsandboxed: bool = typer.Option(False, help="Required with --sandbox local: the agent runs with permissions disabled"),
+    image: str = typer.Option("rulec-eval", help="Docker image for --sandbox docker"),
+    model: Optional[str] = typer.Option(None, help="Model for Claude Code (default: Claude Code's default)"),
+    max_turns: int = typer.Option(30, help="Max agent turns per run"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Don't ask for confirmation before paid runs"),
+) -> None:
+    """Run the evaluation and write runs.jsonl plus report.md."""
+    from rulec.evalkit.agents import ClaudeCodeAgent, FakeAgent
+    from rulec.evalkit.report import write_report
+    from rulec.evalkit.runner import run_eval
+    from rulec.evalkit.tasks import load_tasks
+
+    conds = [c.strip() for c in conditions.split(",") if c.strip()]
+    task_ids = [t.strip() for t in tasks.split(",")] if tasks else None
+    n_tasks = len(load_tasks(eval_dir / "tasks.yaml").select(task_ids))
+    n_runs = n_tasks * len(conds) * repeats
+
+    if agent == "fake":
+        runner_agent = FakeAgent()
+        typer.secho("Simulated run with the scripted fake agent: tests the pipeline, not model behavior.", fg=typer.colors.YELLOW)
+    elif agent == "claude":
+        if sandbox == "local" and not allow_unsandboxed:
+            typer.secho("--sandbox local runs Claude Code with permission prompts disabled on this machine. "
+                        "Use --sandbox docker, or pass --allow-unsandboxed if you accept that.", fg=typer.colors.RED)
+            raise typer.Exit(2)
+        runner_agent = ClaudeCodeAgent(sandbox=sandbox, image=image, model=model, max_turns=max_turns)
+        problems = runner_agent.preflight()
+        if problems:
+            for p in problems:
+                typer.secho(f"  - {p}", fg=typer.colors.RED)
+            raise typer.Exit(2)
+        typer.echo(f"{n_runs} real Claude Code runs ({n_tasks} tasks x {len(conds)} conditions x {repeats} repeats).")
+        typer.echo("Each run is billed to the API key. Try a few tasks first, e.g. --tasks t01,t04,t24")
+        if not yes and not typer.confirm("Start?"):
+            raise typer.Exit(1)
+    else:
+        typer.secho("--agent must be fake or claude", fg=typer.colors.RED)
+        raise typer.Exit(2)
+
+    results = run_eval(eval_dir, runner_agent, conds, task_ids, repeats, out, extractor, progress=typer.echo)
+    report = write_report(results)
+    typer.secho(f"\nresults: {results}\nreport:  {report}", fg=typer.colors.GREEN)
+
+
+@eval_app.command("report")
+def eval_report(results_dir: Path = typer.Argument(..., exists=True, file_okay=False)) -> None:
+    """(Re)build report.md for a results folder."""
+    from rulec.evalkit.report import write_report
+
+    typer.secho(f"wrote {write_report(results_dir)}", fg=typer.colors.GREEN)
+
+
 @app.command()
 def check(
     policy: Path = typer.Argument(..., help="Path to a policy YAML file"),

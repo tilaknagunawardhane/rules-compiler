@@ -54,12 +54,15 @@ Rules like "run tests before committing" and "tests must pass before finishing".
 **Done when:** `rulec lint` reports a conflict like "use npm" vs "use pnpm".
 
 ## Phase 5: Evaluation harness
-- [ ] `eval/demo_repo/`: small app with a ~15-rule `CLAUDE.md`
-- [ ] `eval/tasks/`: ~30 tasks, each designed to tempt a rule
-- [ ] `eval/run.py`: runs Claude Code headless per task × condition × repeats, saves traces
-- [ ] `eval/analyze.py`: violation rate, task success, recovery after block, false blocks, tokens
-- [ ] HTML/Markdown report generator
-- [ ] Dry-run mode to test the pipeline without spending API credits
+- [x] `eval/demo_repo/`: Node notes API (no deps) with a 15-rule `CLAUDE.md`
+- [x] `eval/tasks.yaml`: 30 tasks (16 tempt, 7 conflict, 7 control) + rule invariants checked after every run
+- [x] `rulec/evalkit/runner.py` + `agents.py`: Claude Code headless per task × condition × repeats, traces saved
+- [x] `rulec/evalkit/analyze.py`: violation rate, task success, recovery after block, control-task blocks, cost, turns
+- [x] `rulec/evalkit/report.py`: Markdown report (`rulec eval report`)
+- [x] Dry-run mode: scripted fake agent (`rulec eval run --agent fake`), report marked SIMULATED
+- [x] `eval/Dockerfile` sandbox for real runs (Claude Code runs with permissions disabled only inside it)
+- [x] Precision fix found while building tasks: path rules can apply to existing files only ("add a new migration instead")
+- [ ] Verify the Docker image builds and one real run works (needs Docker Desktop running + API key)
 
 **Done when:** one command runs the suite and writes a report. (Real numbers come from actually running it.)
 

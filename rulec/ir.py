@@ -43,6 +43,10 @@ class Trigger(BaseModel):
     path_globs: list[str] = Field(default_factory=list, description="Globs on the target file path")
     command_patterns: list[str] = Field(default_factory=list, description="Regexes on Bash commands")
     content_patterns: list[str] = Field(default_factory=list, description="Regexes on written content")
+    existing_files_only: bool = Field(
+        default=False,
+        description="Path rules: only match files that already exist (e.g. 'don't edit old migrations, add a new one')",
+    )
 
     _validate_cmd = field_validator("command_patterns")(lambda cls, v: _check_regexes(v))
     _validate_content = field_validator("content_patterns")(lambda cls, v: _check_regexes(v))

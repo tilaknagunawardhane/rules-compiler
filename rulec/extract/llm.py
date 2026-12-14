@@ -30,6 +30,8 @@ class ExtractedRule(BaseModel):
     path_globs: list[str] = Field(description="Globs on target file paths, relative to the repo root, e.g. db/migrations/**")
     command_patterns: list[str] = Field(description="Python regexes matched (re.search) against Bash commands")
     content_patterns: list[str] = Field(description="Python regexes matched against text written into files")
+    existing_files_only: bool = Field(description="path rules: true if only changes to EXISTING files are forbidden "
+                                                  "(e.g. 'don't edit old migrations, add a new one')")
     requires_command_pattern: str | None = Field(description="gate only: Python regex for the command that must have run")
     requires_success: bool = Field(description="gate only: the required command must have exited successfully")
     gate_stage: Literal["pre_tool", "stop"] | None = Field(description="gate only: before a tool call, or before the agent finishes")
@@ -85,7 +87,8 @@ def to_ir(raw: RawRule, x: ExtractedRule) -> Rule:
     trigger = None
     if x.tools or x.path_globs or x.command_patterns or x.content_patterns:
         trigger = Trigger(tools=x.tools, path_globs=x.path_globs,
-                          command_patterns=x.command_patterns, content_patterns=x.content_patterns)
+                          command_patterns=x.command_patterns, content_patterns=x.content_patterns,
+                          existing_files_only=x.existing_files_only and bool(x.path_globs))
     requires = None
     if kind == RuleKind.GATE and x.requires_command_pattern:
         requires = Requirement(command_pattern=x.requires_command_pattern, must_succeed=x.requires_success)

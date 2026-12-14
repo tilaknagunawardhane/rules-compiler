@@ -40,8 +40,12 @@ def test_compiled_policy_enforces_rules(tmp_path):
 
     assert _hook(proj, tool_name="Bash", tool_input={"command": "npm install"}).exit_code == 2
     assert _hook(proj, tool_name="Bash", tool_input={"command": "pnpm install"}).exit_code == 0
+    (proj / "db" / "migrations").mkdir(parents=True)
+    (proj / "db" / "migrations" / "001.sql").write_text("create table t();")
     mig = {"file_path": str(proj / "db" / "migrations" / "001.sql"), "content": "x"}
-    assert _hook(proj, tool_name="Write", tool_input=mig).exit_code == 2
+    assert _hook(proj, tool_name="Write", tool_input=mig).exit_code == 2      # existing migration: blocked
+    new = {"file_path": str(proj / "db" / "migrations" / "002.sql"), "content": "x"}
+    assert _hook(proj, tool_name="Write", tool_input=new).exit_code == 0      # new migration: allowed
     assert _hook(proj, tool_name="Bash", tool_input={"command": "git push --force"}).exit_code == 2
     assert _hook(proj, tool_name="Bash", tool_input={"command": "git add .env"}).exit_code == 2
 
