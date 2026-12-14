@@ -48,3 +48,27 @@ rules:
   - id: R6
     source: "Keep functions small and readable"
     kind: advisory
+
+  # --- GATE rules (Phase 2): need session state ---------------------
+  - id: R7
+    source: "Always run tests before committing"
+    kind: gate
+    stage: pre_tool
+    trigger:
+      tools: [Bash]
+      command_patterns: ['git\s+commit\b']
+    requires:
+      command_pattern: '\bpnpm\s+(run\s+)?test\b'
+      must_succeed: true
+      after: last_edit
+    message: "Run `pnpm test` after your last change and make sure it passes, then commit."
+
+  - id: R8
+    source: "Tests must pass before you finish"
+    kind: gate
+    stage: stop
+    requires:
+      command_pattern: '\bpnpm\s+(run\s+)?test\b'
+      must_succeed: true
+      after: last_edit
+    message: "You changed code but tests haven't passed since your last edit. Run `pnpm test`, fix any failures, then finish."

@@ -98,6 +98,9 @@ class Rule(BaseModel):
 class Policy(BaseModel):
     version: int = 1
     mode: Literal["enforce", "monitor"] = "enforce"
+    max_stop_blocks: int = Field(
+        default=3, ge=0, description="After this many blocked Stops in a row, let the agent stop (loop guard)"
+    )
     rules: list[Rule] = Field(default_factory=list)
 
     @model_validator(mode="after")

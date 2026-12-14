@@ -5,7 +5,7 @@ from rulec.ir import Policy, Rule, RuleKind
 
 
 def test_example_policy_loads(example_policy):
-    assert len(example_policy.rules) == 6
+    assert len(example_policy.rules) == 8
     assert example_policy.mode == "enforce"
     assert [r.id for r in example_policy.active(RuleKind.BLOCK)] == ["R1", "R2", "R3", "R5"]
 

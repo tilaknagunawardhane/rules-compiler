@@ -24,6 +24,7 @@ from typing import Mapping
 from rulec.ir import Policy
 from rulec.runtime.engine import Decision, evaluate
 from rulec.runtime.events import HookEvent
+from rulec.runtime.state import StateStore
 
 DEFAULT_POLICY = Path(".rulec") / "policy.yaml"
 
@@ -56,6 +57,8 @@ def _log(event: HookEvent, decision: Decision, env: Mapping[str, str]) -> None:
             "action": decision.action,
             "violations": [v.rule_id for v in decision.violations],
         }
+        if decision.notes:
+            record["notes"] = decision.notes
         with open(log_dir / "events.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(record) + "\n")
     except OSError:
@@ -72,7 +75,20 @@ def run_hook(stdin_text: str, policy_path: str | None = None, env: Mapping[str, 
         if not path.exists():
             return HookResult(0)
         policy = Policy.load(path)
-        decision = evaluate(policy, event)
+        store = StateStore.for_event(event, env)
+        state = store.load(event.session_id)
+
+        decision = evaluate(policy, event, state)
+
+        state.record(event)
+        # stop_blocks counts consecutive blocked Stops with no work in between;
+        # any tool call resets it (see SessionState.record).
+        if event.event == "Stop" and decision.action == "deny":
+            state.stop_blocks += 1
+        try:
+            store.save(state)
+        except OSError:
+            pass  # losing state is better than breaking the agent
         _log(event, decision, env)
         if decision.action in ("deny", "feedback"):
             return HookResult(2, decision.message(), decision)

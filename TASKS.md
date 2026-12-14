@@ -26,10 +26,10 @@ The core: a policy format, and the engine that enforces it inside a hook.
 ## Phase 2: GATE rules + session state
 Rules like "run tests before committing" and "tests must pass before finishing".
 
-- [ ] `rulec/runtime/state.py`: per-session state file (edits, commands run, exit codes)
-- [ ] PostToolUse records state; PreToolUse/Stop checks requirements
-- [ ] GATE support in engine (`requires: {command_pattern, must_succeed, after: last_edit}`)
-- [ ] Tests for full multi-step sessions
+- [x] `rulec/runtime/state.py`: per-session state file (edits, commands run, exit codes)
+- [x] PostToolUse records state; PreToolUse/Stop checks requirements
+- [x] GATE support in engine (`requires: {command_pattern, must_succeed, after: last_edit}`)
+- [x] Tests for full multi-step sessions
 
 **Done when:** `git commit` is blocked until tests have passed after the last edit.
 
